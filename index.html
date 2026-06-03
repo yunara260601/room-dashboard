@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>房間整潔值儀表板</title>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #0f0f13;
+      --surface: #1a1a23;
+      --border: #2e2e3f;
+      --text: #e8e8f0;
+      --muted: #7a7a9a;
+      --green: #4ade80;
+      --yellow: #fbbf24;
+      --red: #f87171;
+      --green-glow: rgba(74, 222, 128, 0.25);
+      --yellow-glow: rgba(251, 191, 36, 0.25);
+      --red-glow: rgba(248, 113, 113, 0.25);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Noto Sans TC', sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 40px 20px 60px;
+      position: relative;
+      overflow-x: hidden;
+    }
+
+    /* 背景噪點紋理 */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        radial-gradient(ellipse 80% 50% at 20% 10%, rgba(74,222,128,0.06) 0%, transparent 60%),
+        radial-gradient(ellipse 60% 40% at 80% 80%, rgba(99,102,241,0.07) 0%, transparent 60%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .container {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      max-width: 620px;
+      display: flex;
+      flex-direction: column;
+      gap: 28px;
+    }
+
+    /* ── 標題區 ── */
+    header {
+      text-align: center;
+    }
+    header .eyebrow {
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      letter-spacing: 4px;
+      color: var(--muted);
+      text-transform: uppercase;
+      margin-bottom: 10px;
+    }
+    header h1 {
+      font-size: clamp(22px, 5vw, 30px);
+      font-weight: 900;
+      letter-spacing: -0.5px;
+      line-height: 1.2;
+    }
+
+    /* ── 分數卡片 ── */
+    .score-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 36px 32px 28px;
+      text-align: center;
+      transition: box-shadow 0.5s ease;
+    }
+    .score-card.green  { box-shadow: 0 0 40px var(--green-glow); border-color: rgba(74,222,128,0.3); }
+    .score-card.yellow { box-shadow: 0 0 40px var(--yellow-glow); border-color: rgba(251,191,36,0.3); }
+    .score-card.red    { box-shadow: 0 0 40px var(--red-glow);   border-color: rgba(248,113,113,0.3); }
+
+    .score-label {
+      font-family: 'Space Mono', monospace;
+      font-size: 12px;
+      letter-spacing: 3px;
+      color: var(--muted);
+      margin-bottom: 8px;
+      text-transform: uppercase;
+    }
+    .score-number {
+      font-family: 'Space Mono', monospace;
+      font-size: clamp(64px, 18vw, 96px);
+      font-weight: 700;
+      line-height: 1;
+      transition: color 0.5s ease, text-shadow 0.5s ease;
+    }
+    .score-number.green  { color: var(--green);  text-shadow: 0 0 30px var(--green-glow); }
+    .score-number.yellow { color: var(--yellow); text-shadow: 0 0 30px var(--yellow-glow); }
+    .score-number.red    { color: var(--red);    text-shadow: 0 0 30px var(--red-glow); }
+
+    /* 進度條 */
+    .progress-wrap {
+      margin-top: 20px;
+      background: var(--border);
+      border-radius: 99px;
+      height: 10px;
+      overflow: hidden;
+    }
+    .progress-bar {
+      height: 100%;
+      border-radius: 99px;
+      transition: width 0.5s cubic-bezier(.4,0,.2,1), background 0.5s ease;
+    }
+    .progress-bar.green  { background: linear-gradient(90deg, #22c55e, #4ade80); }
+    .progress-bar.yellow { background: linear-gradient(90deg, #d97706, #fbbf24); }
+    .progress-bar.red    { background: linear-gradient(90deg, #dc2626, #f87171); }
+
+    /* 狀態訊息 */
+    .status-msg {
+      margin-top: 16px;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+      min-height: 22px;
+      transition: color 0.5s ease;
+    }
+    .status-msg.green  { color: var(--green); }
+    .status-msg.yellow { color: var(--yellow); }
+    .status-msg.red    { color: var(--red); }
+
+    /* ── 項目清單 ── */
+    .checklist-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 28px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .checklist-title {
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      letter-spacing: 3px;
+      color: var(--muted);
+      text-transform: uppercase;
+      margin-bottom: 4px;
+    }
+
+    .item {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      padding: 14px 16px;
+      border-radius: 12px;
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: background 0.2s, border-color 0.2s;
+      user-select: none;
+    }
+    .item:hover { background: rgba(255,255,255,0.04); border-color: var(--border); }
+    .item.checked { background: rgba(248,113,113,0.08); border-color: rgba(248,113,113,0.25); }
+
+    /* 自訂 checkbox */
+    .item input[type="checkbox"] { display: none; }
+    .checkbox-box {
+      width: 22px; height: 22px;
+      min-width: 22px;
+      border-radius: 6px;
+      border: 2px solid var(--border);
+      display: flex; align-items: center; justify-content: center;
+      transition: background 0.2s, border-color 0.2s;
+      font-size: 13px;
+    }
+    .item.checked .checkbox-box {
+      background: var(--red);
+      border-color: var(--red);
+    }
+
+    .item-text {
+      flex: 1;
+      font-size: 15px;
+      line-height: 1.4;
+    }
+    .item.checked .item-text {
+      text-decoration: line-through;
+      color: var(--muted);
+    }
+
+    .deduct-badge {
+      font-family: 'Space Mono', monospace;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 99px;
+      background: rgba(248,113,113,0.15);
+      color: var(--red);
+      white-space: nowrap;
+      transition: opacity 0.3s;
+    }
+    .item.checked .deduct-badge { opacity: 0.4; }
+
+    /* ── 重置按鈕 ── */
+    .reset-btn {
+      width: 100%;
+      padding: 16px;
+      border-radius: 12px;
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-family: 'Space Mono', monospace;
+      font-size: 13px;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: border-color 0.2s, color 0.2s, background 0.2s;
+    }
+    .reset-btn:hover {
+      border-color: var(--green);
+      color: var(--green);
+      background: rgba(74,222,128,0.06);
+    }
+
+    /* ── 數字跳動動畫 ── */
+    @keyframes pop {
+      0%   { transform: scale(1); }
+      40%  { transform: scale(1.08); }
+      100% { transform: scale(1); }
+    }
+    .pop { animation: pop 0.25s ease; }
+  </style>
+</head>
+<body>
+  <div class="container">
+
+    <header>
+      <p class="eyebrow">Room Status Monitor</p>
+      <h1>🏠 房間整潔值儀表板</h1>
+    </header>
+
+    <!-- 分數卡片 -->
+    <div class="score-card green" id="scoreCard">
+      <div class="score-label">當前整潔值</div>
+      <div class="score-number green" id="scoreNum">100<span style="font-size:0.45em">%</span></div>
+      <div class="progress-wrap">
+        <div class="progress-bar green" id="progressBar" style="width:100%"></div>
+      </div>
+      <div class="status-msg green" id="statusMsg">✨ 環境整潔，頭腦清晰，可以認真學習！</div>
+    </div>
+
+    <!-- 勾選清單 -->
+    <div class="checklist-card">
+      <div class="checklist-title">混亂項目清單（勾選 = 扣分）</div>
+
+      <label class="item" id="item0">
+        <input type="checkbox" onchange="calc()" />
+        <div class="checkbox-box">✕</div>
+        <span class="item-text">📚 書桌與電腦桌上有雜物</span>
+        <span class="deduct-badge">－20</span>
+      </label>
+
+      <label class="item" id="item1">
+        <input type="checkbox" onchange="calc()" />
+        <div class="checkbox-box">✕</div>
+        <span class="item-text">🛏 床鋪凌亂、有未折衣服</span>
+        <span class="deduct-badge">－20</span>
+      </label>
+
+      <label class="item" id="item2">
+        <input type="checkbox" onchange="calc()" />
+        <div class="checkbox-box">✕</div>
+        <span class="item-text">🧹 地板有落髮、灰塵需要掃拖</span>
+        <span class="deduct-badge">－30</span>
+      </label>
+
+      <label class="item" id="item3">
+        <input type="checkbox" onchange="calc()" />
+        <div class="checkbox-box">✕</div>
+        <span class="item-text">🌿 陽台植物區有枯葉或擺放凌亂</span>
+        <span class="deduct-badge">－15</span>
+      </label>
+
+      <label class="item" id="item4">
+        <input type="checkbox" onchange="calc()" />
+        <div class="checkbox-box">✕</div>
+        <span class="item-text">👕 衣櫃衣服爆出來、東西沒歸位</span>
+        <span class="deduct-badge">－15</span>
+      </label>
+    </div>
+
+    <!-- 重置按鈕 -->
+    <button class="reset-btn" onclick="resetAll()">↺ &nbsp;全部重置（打掃完畢！）</button>
+
+  </div>
+
+  <script>
+    const deductions = [20, 20, 30, 15, 15];
+
+    const messages = {
+      green:  "✨ 環境整潔，頭腦清晰，可以認真學習！",
+      yellow: "😤 隱隱浮躁⋯⋯先整理一下再說吧。",
+      red:    "🚫 禁止學習複雜東西，快去打掃！"
+    };
+
+    function getLevel(score) {
+      if (score >= 80) return 'green';
+      if (score >= 60) return 'yellow';
+      return 'red';
+    }
+
+    function calc() {
+      let score = 100;
+      for (let i = 0; i < 5; i++) {
+        const cb = document.querySelector(`#item${i} input`);
+        const item = document.getElementById(`item${i}`);
+        if (cb.checked) {
+          score -= deductions[i];
+          item.classList.add('checked');
+        } else {
+          item.classList.remove('checked');
+        }
+      }
+      score = Math.max(0, score);
+      const level = getLevel(score);
+
+      // 更新分數數字
+      const numEl = document.getElementById('scoreNum');
+      numEl.innerHTML = `${score}<span style="font-size:0.45em">%</span>`;
+      numEl.className = `score-number ${level}`;
+      // 觸發彈跳動畫
+      numEl.classList.remove('pop');
+      void numEl.offsetWidth; // reflow
+      numEl.classList.add('pop');
+
+      // 更新進度條
+      const bar = document.getElementById('progressBar');
+      bar.style.width = score + '%';
+      bar.className = `progress-bar ${level}`;
+
+      // 更新卡片光暈
+      document.getElementById('scoreCard').className = `score-card ${level}`;
+
+      // 更新狀態文字
+      const msg = document.getElementById('statusMsg');
+      msg.textContent = messages[level];
+      msg.className = `status-msg ${level}`;
+    }
+
+    function resetAll() {
+      for (let i = 0; i < 5; i++) {
+        document.querySelector(`#item${i} input`).checked = false;
+      }
+      calc();
+    }
+  </script>
+</body>
+</html>
